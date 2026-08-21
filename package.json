@@ -1,0 +1,17 @@
+{
+  "name": "rocketboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Upcoming rocket launches dashboard with a cached Launch Library API proxy",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.3.0",
+    "express": "^4.19.2"
+  }
+}

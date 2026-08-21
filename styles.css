@@ -105,6 +105,68 @@ h2.section-title {
   color: var(--text-dim);
   margin: 0 0 14px;
 }
+#globe-container {
+  position: relative;
+  height: 420px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin-bottom: 28px;
+  overflow: hidden;
+}
+
+.globe-connector {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+}
+.globe-connector line {
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.globe-hover-tooltip {
+  position: absolute;
+  z-index: 6;
+  max-width: 220px;
+  pointer-events: none;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+.globe-hover-tooltip .t-site {
+  color: var(--text-dim);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 5px;
+}
+.globe-hover-tooltip .t-launches {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.globe-hover-tooltip .t-launch {
+  display: flex;
+  flex-direction: column;
+}
+.globe-hover-tooltip .t-mission {
+  color: var(--text);
+  font-weight: 600;
+}
+.globe-hover-tooltip .t-date {
+  color: var(--text-dim);
+  font-size: 0.92em;
+}
+
 #launch-list {
   display: flex;
   flex-direction: column;

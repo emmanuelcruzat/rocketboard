@@ -1,4 +1,4 @@
-const API = "https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=15";
+const API = "/api/launches";
 let countdownTimer = null;
 let cardCountdownTimer = null;
 
@@ -137,6 +137,231 @@ function renderCard(launch) {
   return card;
 }
 
+let globeInstance = null;
+let globePoints = [];
+let resumeRotateTimeout = null;
+const POINT_ALTITUDE = 0.001;
+const HOVER_RADIUS_PX = 45;
+const RESUME_ROTATE_DELAY_MS = 3000;
+
+// Shared by drag interaction and tooltip hovering: both should suspend
+// auto-rotate immediately and only resume it after a quiet period.
+function pauseAutoRotate() {
+  if (!globeInstance) return;
+  globeInstance.controls().autoRotate = false;
+  clearTimeout(resumeRotateTimeout);
+}
+
+function scheduleResumeAutoRotate() {
+  clearTimeout(resumeRotateTimeout);
+  resumeRotateTimeout = setTimeout(() => {
+    if (globeInstance) globeInstance.controls().autoRotate = true;
+  }, RESUME_ROTATE_DELAY_MS);
+}
+
+// Mirrors three-globe's internal lat/lng -> 3D conversion so we can tell
+// whether a point sits on the near (visible) or far side of the sphere.
+function polar2Cartesian(lat, lng, altitude, globeRadius) {
+  const phi = ((90 - lat) * Math.PI) / 180;
+  const theta = ((90 - lng) * Math.PI) / 180;
+  const r = globeRadius * (1 + altitude);
+  return {
+    x: r * Math.sin(phi) * Math.cos(theta),
+    y: r * Math.cos(phi),
+    z: r * Math.sin(phi) * Math.sin(theta),
+  };
+}
+
+function isPointVisible(lat, lng) {
+  const camera = globeInstance.camera();
+  const radius = globeInstance.getGlobeRadius();
+  const p = polar2Cartesian(lat, lng, POINT_ALTITUDE, radius);
+  const dot = p.x * camera.position.x + p.y * camera.position.y + p.z * camera.position.z;
+  return dot > 0;
+}
+
+function setupProximityTooltip(container) {
+  const tooltip = document.createElement("div");
+  tooltip.className = "globe-hover-tooltip";
+  tooltip.hidden = true;
+  tooltip.innerHTML = `
+    <div class="t-site"></div>
+    <div class="t-launches"></div>
+  `;
+
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "globe-connector");
+  const line = document.createElementNS(
+    "http://www.w3.org/2000/svg",
+    "line",
+  );
+  svg.appendChild(line);
+
+  container.appendChild(svg);
+  container.appendChild(tooltip);
+
+  let mouseX = null;
+  let mouseY = null;
+  let rafId = null;
+  let tooltipVisible = false;
+
+  function hideTooltip() {
+    if (tooltipVisible) {
+      tooltipVisible = false;
+      scheduleResumeAutoRotate();
+    }
+    tooltip.hidden = true;
+    line.setAttribute("x1", "0");
+    line.setAttribute("y1", "0");
+    line.setAttribute("x2", "0");
+    line.setAttribute("y2", "0");
+  }
+
+  function tick() {
+    rafId = requestAnimationFrame(tick);
+    if (mouseX === null || !globeInstance || globePoints.length === 0) return;
+
+    let nearest = null;
+    let nearestDist = Infinity;
+    let nearestScreen = null;
+
+    for (const pt of globePoints) {
+      if (!isPointVisible(pt.lat, pt.lng)) continue;
+      const screen = globeInstance.getScreenCoords(
+        pt.lat,
+        pt.lng,
+        POINT_ALTITUDE,
+      );
+      if (!screen) continue;
+      const dx = screen.x - mouseX;
+      const dy = screen.y - mouseY;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < nearestDist) {
+        nearestDist = dist;
+        nearest = pt;
+        nearestScreen = screen;
+      }
+    }
+
+    if (!nearest || nearestDist > HOVER_RADIUS_PX) {
+      hideTooltip();
+      return;
+    }
+
+    if (!tooltipVisible) {
+      tooltipVisible = true;
+      pauseAutoRotate();
+    }
+
+    tooltip.querySelector(".t-site").textContent = nearest.site
+      ? `${nearest.pad}, ${nearest.site}`
+      : nearest.pad;
+    tooltip.querySelector(".t-launches").innerHTML = nearest.launches
+      .map(
+        (l) =>
+          `<div class="t-launch"><span class="t-mission">${l.mission}</span><span class="t-date">${l.date}</span></div>`,
+      )
+      .join("");
+    tooltip.hidden = false;
+
+    const cw = container.clientWidth;
+    const ch = container.clientHeight;
+    const tw = tooltip.offsetWidth;
+    const th = tooltip.offsetHeight;
+
+    let left = nearestScreen.x + 16;
+    let top = nearestScreen.y - th - 12;
+    if (left + tw > cw) left = nearestScreen.x - tw - 16;
+    if (top < 0) top = nearestScreen.y + 16;
+    left = Math.max(4, Math.min(left, cw - tw - 4));
+    top = Math.max(4, Math.min(top, ch - th - 4));
+
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${top}px`;
+
+    const anchorX = left < nearestScreen.x ? left + tw : left;
+    const anchorY = top + th / 2;
+    line.setAttribute("x1", nearestScreen.x);
+    line.setAttribute("y1", nearestScreen.y);
+    line.setAttribute("x2", anchorX);
+    line.setAttribute("y2", anchorY);
+  }
+
+  container.addEventListener("mousemove", (e) => {
+    const rect = container.getBoundingClientRect();
+    mouseX = e.clientX - rect.left;
+    mouseY = e.clientY - rect.top;
+  });
+  container.addEventListener("mouseleave", () => {
+    mouseX = null;
+    hideTooltip();
+  });
+
+  rafId = requestAnimationFrame(tick);
+}
+
+function renderGlobe(launches) {
+  const container = document.getElementById("globe-container");
+  if (!container || typeof Globe !== "function") return;
+
+  const groups = new Map();
+  launches
+    .filter((l) => l.pad?.latitude && l.pad?.longitude)
+    .forEach((l) => {
+      const key = l.pad?.id ?? `${l.pad.latitude},${l.pad.longitude}`;
+      if (!groups.has(key)) {
+        groups.set(key, {
+          lat: parseFloat(l.pad.latitude),
+          lng: parseFloat(l.pad.longitude),
+          pad: l.pad?.name || "",
+          site: l.pad?.location?.name || "",
+          launches: [],
+        });
+      }
+      groups.get(key).launches.push({
+        mission: l.mission?.name || l.name,
+        date: formatDate(l.net),
+      });
+    });
+  globePoints = Array.from(groups.values());
+
+  if (!globeInstance) {
+    globeInstance = Globe()(container)
+      .globeImageUrl(
+        "https://unpkg.com/three-globe/example/img/earth-dark.jpg",
+      )
+      .backgroundColor("rgba(0,0,0,0)")
+      .pointAltitude(POINT_ALTITUDE)
+      .pointRadius(0.3)
+      .pointColor(() => "#ff6b3d")
+      .ringAltitude(POINT_ALTITUDE)
+      .ringColor(() => (t) => `rgba(255,107,61,${1 - t})`)
+      .ringMaxRadius(2.4)
+      .ringPropagationSpeed(2)
+      .ringRepeatPeriod(1400)
+      .width(container.clientWidth)
+      .height(container.clientHeight);
+
+    const controls = globeInstance.controls();
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.6;
+    controls.enableDamping = false;
+
+    controls.addEventListener("start", pauseAutoRotate);
+    controls.addEventListener("end", scheduleResumeAutoRotate);
+
+    window.addEventListener("resize", () => {
+      globeInstance.width(container.clientWidth);
+      globeInstance.height(container.clientHeight);
+    });
+
+    setupProximityTooltip(container);
+  }
+
+  globeInstance.pointsData(globePoints);
+  globeInstance.ringsData(globePoints);
+}
+
 async function loadLaunches() {
   const loading = document.getElementById("loading");
   const error = document.getElementById("error");
@@ -161,6 +386,7 @@ async function loadLaunches() {
 
     renderNext(launches[0]);
     launches.forEach((l) => list.appendChild(renderCard(l)));
+    renderGlobe(launches);
 
     if (cardCountdownTimer) clearInterval(cardCountdownTimer);
     cardCountdownTimer = setInterval(tickCardCountdowns, 1000);
