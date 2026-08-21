@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rocket Board</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header>
+      <span class="brand">RocketBoard</span>
+      <a
+        class="contact"
+        href="https://emmanuelcruzat.github.io/portfolio-3.x/"
+        target="_blank"
+        rel="noopener"
+        >Contact</a
+      >
+    </header>
+
+    <main>
+      <section id="next-launch" style="display: none">
+        <div class="label">Next Launch</div>
+        <div class="name" id="next-name">—</div>
+        <div class="sub" id="next-sub">—</div>
+        <div id="countdown">
+          <div class="unit">
+            <div class="num" id="cd-days">00</div>
+            <div class="lbl">Days</div>
+          </div>
+          <div class="unit">
+            <div class="num" id="cd-hours">00</div>
+            <div class="lbl">Hrs</div>
+          </div>
+          <div class="unit">
+            <div class="num" id="cd-mins">00</div>
+            <div class="lbl">Min</div>
+          </div>
+          <div class="unit">
+            <div class="num" id="cd-secs">00</div>
+            <div class="lbl">Sec</div>
+          </div>
+        </div>
+      </section>
+
+      <h2 class="section-title">Upcoming Launches</h2>
+      <div id="loading">Loading launches…</div>
+      <div id="error">
+        Couldn't load launch data. The API may be rate-limited — try again in a
+        minute.
+      </div>
+      <div id="launch-list"></div>
+    </main>
+
+    <footer>
+      <div class="container footer-inner">
+        <div class="footer-brand">
+          <span class="footer-name">Emmanuel Cruzat</span>
+          <span class="footer-tagline">Stay up on that rise!</span>
+        </div>
+        <div class="footer-links">
+          <a href="assets/resume.pdf" target="_blank">Resume</a>
+          <a href="mailto:etc@njit.edu">Email</a>
+          <a href="https://github.com/emmanuelcruzat" target="_blank">GitHub</a>
+          <a href="https://www.linkedin.com/in/emmanuel-cruzat/" target="_blank"
+            >LinkedIn</a
+          >
+        </div>
+      </div>
+      <div class="container footer-data">
+        Data from
+        <a href="https://thespacedevs.com" target="_blank" rel="noopener"
+          >The Space Devs</a
+        >
+        Launch Library 2 API · Not affiliated with Go4Liftoff
+      </div>
+      <div class="container footer-bottom">
+        <p>© 2026 RocketBoard. All rights reserved.</p>
+      </div>
+    </footer>
+
+    <script src="main.js"></script>
+  </body>
+</html>
