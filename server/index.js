@@ -13,7 +13,7 @@ const app = express();
 app.use(express.static(path.join(__dirname, "..")));
 
 app.get("/api/launches", (req, res) => {
-  res.json({ results: getUpcomingLaunches() });
+  res.json({ results: getUpcomingLaunches(), lastFetch: getMeta("last_fetch") });
 });
 
 async function pollLoop() {

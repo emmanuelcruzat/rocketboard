@@ -3,12 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Rocket Board</title>
+    <title>RocketBoard</title>
+    <link rel="icon" type="image/png" href="assets/rocketboard.png" />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <header>
-      <span class="brand">RocketBoard</span>
+      <span class="brand"
+        ><img src="assets/rocketboard.png" alt="" class="brand-logo" />RocketBoard</span
+      >
       <a
         class="contact"
         href="https://emmanuelcruzat.github.io/portfolio-3.x/"
@@ -23,8 +26,10 @@
 
       <aside class="hero-panel">
         <section id="next-launch" style="display: none">
-          <div class="label">Next Launch</div>
+          <div class="label" id="next-label">Next Launch</div>
+          <span class="urgency-badge" id="next-badge" hidden></span>
           <div class="name" id="next-name">—</div>
+          <div class="next-country" id="next-country"></div>
           <div class="sub" id="next-sub">—</div>
           <div id="countdown">
             <div class="unit">
@@ -46,11 +51,14 @@
           </div>
         </section>
 
-        <h2 class="section-title">Upcoming Launches</h2>
+        <div class="section-title-row">
+          <h2 class="section-title">Upcoming Launches</h2>
+          <span id="last-updated" class="last-updated" hidden></span>
+        </div>
         <div id="loading">Loading launches…</div>
         <div id="error">
-          Couldn't load launch data. The API may be rate-limited — try again
-          in a minute.
+          Couldn't load launch data. The API may be rate-limited — try again in
+          a minute.
         </div>
         <div id="launch-list"></div>
       </aside>

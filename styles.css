@@ -6,6 +6,8 @@
   --text: #e8ecf4;
   --text-dim: #8a92a6;
   --accent: #ff6b3d;
+  --urgent: #ff3b3b;
+  --critical: #ffffff;
   --go: #3ddc84;
   --hold: #f5c542;
   --tbd: #6c7688;
@@ -54,10 +56,18 @@ header {
   border-bottom: 1px solid var(--border);
 }
 header .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 1.3rem;
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--text);
+}
+header .brand-logo {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
 }
 header .contact {
   color: var(--text-dim);
@@ -121,6 +131,24 @@ header .contact:hover {
   font-size: 0.9rem;
   margin-bottom: 16px;
 }
+#next-launch .urgency-badge {
+  margin-bottom: 10px;
+}
+#next-launch.imminent #next-label {
+  color: var(--urgent);
+}
+#next-launch.critical #next-label {
+  color: var(--critical);
+}
+#next-launch .next-country {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin-bottom: 4px;
+}
 #countdown {
   display: flex;
   justify-content: center;
@@ -147,6 +175,20 @@ h2.section-title {
   color: var(--text-dim);
   margin: 0 0 14px;
 }
+.section-title-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.section-title-row h2.section-title {
+  margin: 0;
+}
+.last-updated {
+  margin-bottom: 14px;
+  color: var(--text-dim);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
 #globe-container {
   position: relative;
   flex: 1 1 auto;
@@ -168,6 +210,14 @@ h2.section-title {
   stroke: var(--accent);
   stroke-width: 1;
 }
+.globe-connector line.imminent {
+  stroke: var(--urgent);
+  stroke-width: 1.5;
+}
+.globe-connector line.critical {
+  stroke: var(--critical);
+  stroke-width: 2;
+}
 
 .globe-hover-tooltip {
   position: absolute;
@@ -175,19 +225,34 @@ h2.section-title {
   max-width: 220px;
   pointer-events: none;
   background: var(--panel);
-  border: 1px solid var(--border);
+  border: 1px solid var(--accent);
   border-radius: 6px;
   padding: 8px 10px;
   font-size: 0.78rem;
   line-height: 1.4;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
 }
+.globe-hover-tooltip.imminent {
+  border-color: var(--urgent);
+}
+.globe-hover-tooltip.critical {
+  border-color: var(--critical);
+  box-shadow: 0 4px 18px rgba(255, 255, 255, 0.25);
+}
 .globe-hover-tooltip .t-site {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   color: var(--text-dim);
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   margin-bottom: 5px;
+}
+.globe-hover-tooltip .t-subsite + .t-subsite {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
 }
 .globe-hover-tooltip .t-launches {
   display: flex;
@@ -198,13 +263,39 @@ h2.section-title {
   display: flex;
   flex-direction: column;
 }
+.globe-hover-tooltip .t-launch + .t-launch {
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
 .globe-hover-tooltip .t-mission {
-  color: var(--text);
+  color: var(--accent);
   font-weight: 600;
+}
+.globe-hover-tooltip .t-pad {
+  color: var(--text-dim);
+  font-size: 0.85em;
 }
 .globe-hover-tooltip .t-date {
   color: var(--text-dim);
   font-size: 0.92em;
+}
+.globe-hover-tooltip .t-countdown {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.88em;
+  margin-top: 1px;
+}
+.globe-hover-tooltip .t-launch.imminent .t-mission,
+.globe-hover-tooltip .t-launch.imminent .t-countdown {
+  color: var(--urgent);
+}
+.globe-hover-tooltip .t-launch.critical .t-mission,
+.globe-hover-tooltip .t-launch.critical .t-countdown {
+  color: var(--critical);
+}
+.globe-hover-tooltip .t-launch.imminent .t-countdown,
+.globe-hover-tooltip .t-launch.critical .t-countdown {
+  font-weight: 700;
 }
 
 #launch-list {
@@ -231,6 +322,46 @@ h2.section-title {
   border-color: var(--accent);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
 }
+.card.imminent {
+  border-color: var(--urgent);
+  animation: imminent-pulse 1.6s ease-in-out infinite;
+}
+.card.imminent:hover {
+  border-color: var(--urgent);
+}
+.card.imminent .meta .countdown {
+  color: var(--urgent);
+  font-weight: 700;
+}
+@keyframes imminent-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 59, 59, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(255, 59, 59, 0);
+  }
+}
+.card.critical {
+  border-color: var(--critical);
+  animation: critical-pulse 0.9s ease-in-out infinite;
+}
+.card.critical:hover {
+  border-color: var(--critical);
+}
+.card.critical .meta .countdown {
+  color: var(--critical);
+  font-weight: 700;
+}
+@keyframes critical-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.6);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(255, 255, 255, 0);
+  }
+}
 .card img {
   width: 64px;
   height: 64px;
@@ -252,13 +383,21 @@ h2.section-title {
   font-size: 0.78rem;
   margin-top: 4px;
 }
-.card .info .pad .flag {
-  width: 14px;
-  height: 10px;
+.card .info .pad-country {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+}
+.card .info .pad-location {
+  margin-top: 2px;
+}
+.flag {
+  width: 14px !important;
+  height: 10px !important;
   object-fit: cover;
   border-radius: 2px;
-  margin-right: 5px;
-  vertical-align: middle;
+  flex-shrink: 0;
 }
 .card .meta {
   text-align: right;
@@ -274,6 +413,24 @@ h2.section-title {
   font-variant-numeric: tabular-nums;
   font-size: 0.78rem;
   margin-top: 2px;
+}
+.urgency-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+.urgency-badge.imminent {
+  color: var(--urgent);
+  background: rgba(255, 59, 59, 0.15);
+}
+.urgency-badge.critical {
+  color: #0b0e14;
+  background: var(--critical);
 }
 .status {
   display: inline-block;

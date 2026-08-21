@@ -1,6 +1,18 @@
 const API = "/api/launches";
 let countdownTimer = null;
 let cardCountdownTimer = null;
+const IMMINENT_THRESHOLD_MS = 24 * 60 * 60 * 1000;
+const CRITICAL_THRESHOLD_MS = 60 * 60 * 1000;
+
+function isImminent(iso) {
+  const diff = new Date(iso).getTime() - Date.now();
+  return diff > 0 && diff < IMMINENT_THRESHOLD_MS;
+}
+
+function isCritical(iso) {
+  const diff = new Date(iso).getTime() - Date.now();
+  return diff > 0 && diff < CRITICAL_THRESHOLD_MS;
+}
 
 const FLAGS = {
   USA: "assets/flags/america.svg",
@@ -8,6 +20,9 @@ const FLAGS = {
   KOR: "assets/flags/korea.webp",
   RUS: "assets/flags/russia.svg",
   NZL: "assets/flags/nz.webp",
+  FRA: "assets/flags/france.webp",
+  GUF: "assets/flags/france.webp",
+  IND: "assets/flags/india.webp",
 };
 
 function statusClass(abbrev) {
@@ -79,7 +94,7 @@ function formatCountdown(diffMs) {
   const hh = String(hours).padStart(2, "0");
   const mm = String(mins).padStart(2, "0");
   const ss = String(secs).padStart(2, "0");
-  return days > 0 ? `${days}d ${hh}:${mm}:${ss}` : `${hh}:${mm}:${ss}`;
+  return days > 0 ? `T-${days}d ${hh}:${mm}:${ss}` : `T-${hh}:${mm}:${ss}`;
 }
 
 function tickCardCountdowns() {
@@ -94,13 +109,82 @@ function renderNext(launch) {
   section.style.display = "block";
   document.getElementById("next-name").textContent =
     `${launch.rocket?.configuration?.full_name || launch.rocket?.configuration?.name || "Unknown Rocket"} — ${launch.mission?.name || launch.name}`;
+  const siteName = stripCountry(launch.pad?.location?.name || "Unknown site");
   document.getElementById("next-sub").textContent =
-    `${launch.pad?.location?.name || "Unknown site"} · ${formatDate(launch.net)}`;
+    `${siteName} · ${formatDate(launch.net)}`;
+
+  const countryCode = launch.pad?.location?.country?.alpha_3_code;
+  const flagSrc = FLAGS[countryCode];
+  const countryName = normalizeCountryName(
+    launch.pad?.location?.country?.name || "",
+  );
+  document.getElementById("next-country").innerHTML =
+    `${flagSrc ? `<img class="flag" src="${flagSrc}" alt="${countryName}" title="${countryName}">` : ""}${countryName}`;
+
+  const critical = isCritical(launch.net);
+  const imminent = isImminent(launch.net);
+  section.classList.toggle("imminent", imminent);
+  section.classList.toggle("critical", critical);
+  const badge = document.getElementById("next-badge");
+  if (critical) {
+    badge.textContent = "IMMINENT";
+    badge.className = "urgency-badge critical";
+    badge.hidden = false;
+  } else if (imminent) {
+    badge.textContent = "SOON";
+    badge.className = "urgency-badge imminent";
+    badge.hidden = false;
+  } else {
+    badge.hidden = true;
+  }
+
   startCountdown(launch.net);
 }
 
-function padKeyFor(launch) {
-  return launch.pad?.id ?? `${launch.pad?.latitude},${launch.pad?.longitude}`;
+// Cape Canaveral SFS and Kennedy Space Center are effectively the same
+// launch complex (adjacent, same range) but report as separate locations
+// in the API. Merge them into one globe point.
+const SITE_KEY_OVERRIDES = {
+  12: "ccsfs-ksc", // Cape Canaveral SFS, FL, USA
+  27: "ccsfs-ksc", // Kennedy Space Center, FL, USA
+};
+
+function siteKeyFor(launch) {
+  const locId = launch.pad?.location?.id;
+  if (locId != null && SITE_KEY_OVERRIDES[locId]) {
+    return SITE_KEY_OVERRIDES[locId];
+  }
+  return locId ?? `${launch.pad?.latitude},${launch.pad?.longitude}`;
+}
+
+// Fixed display order for merged sites whose sub-sections shouldn't just
+// follow whichever launch happened to be pushed into the group first.
+const SITE_DISPLAY_ORDER = ["Kennedy Space Center", "Cape Canaveral SFS"];
+
+function siteDisplayRank(siteName) {
+  const idx = SITE_DISPLAY_ORDER.findIndex((s) => siteName.includes(s));
+  return idx === -1 ? SITE_DISPLAY_ORDER.length : idx;
+}
+
+// Location names end with a trailing country/region segment (e.g. "FL, USA"
+// or "People's Republic of China") that's redundant once the flag+country
+// line already shows it.
+function stripCountry(locationName) {
+  const parts = locationName.split(", ");
+  if (parts.length <= 1) return locationName;
+  parts.pop();
+  return parts.join(", ");
+}
+
+// The API's country.name is sometimes the short-form name; use the formal
+// name to match how it already appears at the end of location strings.
+const COUNTRY_NAME_OVERRIDES = {
+  China: "People's Republic of China",
+  Russia: "Russian Federation",
+};
+
+function normalizeCountryName(name) {
+  return COUNTRY_NAME_OVERRIDES[name] || name;
 }
 
 function renderCard(launch) {
@@ -114,25 +198,40 @@ function renderCard(launch) {
     launch.rocket?.configuration?.name ||
     launch.name;
   const missionName = launch.mission?.name || launch.name;
+  const siteName = stripCountry(launch.pad?.location?.name || "");
   const padName = launch.pad?.name
-    ? `${launch.pad.name}, ${launch.pad?.location?.name || ""}`
-    : launch.pad?.location?.name || "Location TBD";
+    ? `${launch.pad.name}${siteName ? ", " + siteName : ""}`
+    : siteName || "Location TBD";
   const statusAbbrev = launch.status?.abbrev || "TBD";
   const sClass = statusClass(statusAbbrev);
   const countryCode = launch.pad?.location?.country?.alpha_3_code;
   const flagSrc = FLAGS[countryCode];
-  const countryName = launch.pad?.location?.country?.name || "";
+  const countryName = normalizeCountryName(
+    launch.pad?.location?.country?.name || "",
+  );
 
   const card = document.createElement("div");
   card.className = "card";
+  if (isImminent(launch.net)) card.classList.add("imminent");
+  if (isCritical(launch.net)) card.classList.add("critical");
   card.innerHTML = `
     <img src="${img}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
     <div class="info">
       <div class="rocket">${rocketName}</div>
       <div class="mission">${missionName}</div>
-      <div class="pad">${flagSrc ? `<img class="flag" src="${flagSrc}" alt="${countryName}" title="${countryName}">` : ""}${padName}</div>
+      <div class="pad">
+        <div class="pad-country">${flagSrc ? `<img class="flag" src="${flagSrc}" alt="${countryName}" title="${countryName}">` : ""}${countryName}</div>
+        <div class="pad-location">${padName}</div>
+      </div>
     </div>
     <div class="meta">
+      ${
+        isCritical(launch.net)
+          ? '<span class="urgency-badge critical">IMMINENT</span>'
+          : isImminent(launch.net)
+            ? '<span class="urgency-badge imminent">SOON</span>'
+            : ""
+      }
       <div class="date">${formatDate(launch.net)}</div>
       <div class="countdown" data-net="${launch.net}">${formatCountdown(new Date(launch.net).getTime() - Date.now())}</div>
       <span class="status ${sClass}">${statusAbbrev}</span>
@@ -140,8 +239,8 @@ function renderCard(launch) {
   `;
 
   if (launch.pad?.latitude && launch.pad?.longitude) {
-    const padKey = padKeyFor(launch);
-    card.addEventListener("mouseenter", () => focusGlobeOnPad(padKey));
+    const siteKey = siteKeyFor(launch);
+    card.addEventListener("mouseenter", () => focusGlobeOnSite(siteKey));
     card.addEventListener("mouseleave", () => unfocusGlobe());
   }
 
@@ -157,11 +256,13 @@ const POINT_ALTITUDE = 0.001;
 const HOVER_RADIUS_PX = 45;
 const RESUME_ROTATE_DELAY_MS = 3000;
 const CAMERA_ALTITUDE = 1.8;
+const URGENT_COLOR = "#ff3b3b";
+const CRITICAL_COLOR = "#ffffff";
 
 // Triggered by hovering a launch card in the side panel: swing the camera
-// to that pad and let the tick loop show its tooltip once it's in view.
-function focusGlobeOnPad(padKey) {
-  const point = globePointsByKey.get(padKey);
+// to that site and let the tick loop show its tooltip once it's in view.
+function focusGlobeOnSite(siteKey) {
+  const point = globePointsByKey.get(siteKey);
   if (!point || !globeInstance) return;
   forcedTooltipPoint = point;
   pauseAutoRotate();
@@ -216,10 +317,6 @@ function setupProximityTooltip(container) {
   const tooltip = document.createElement("div");
   tooltip.className = "globe-hover-tooltip";
   tooltip.hidden = true;
-  tooltip.innerHTML = `
-    <div class="t-site"></div>
-    <div class="t-launches"></div>
-  `;
 
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("class", "globe-connector");
@@ -255,15 +352,51 @@ function setupProximityTooltip(container) {
       pauseAutoRotate();
     }
 
-    tooltip.querySelector(".t-site").textContent = point.site
-      ? `${point.pad}, ${point.site}`
-      : point.pad;
-    tooltip.querySelector(".t-launches").innerHTML = point.launches
-      .map(
-        (l) =>
-          `<div class="t-launch"><span class="t-mission">${l.mission}</span><span class="t-date">${l.date}</span></div>`,
-      )
-      .join("");
+    tooltip.classList.toggle("imminent", !!point.hasImminent);
+    tooltip.classList.toggle("critical", !!point.hasCritical);
+    line.classList.toggle("imminent", !!point.hasImminent);
+    line.classList.toggle("critical", !!point.hasCritical);
+
+    const bySite = new Map();
+    for (const l of point.launches) {
+      if (!bySite.has(l.site)) bySite.set(l.site, []);
+      bySite.get(l.site).push(l);
+    }
+
+    const launchRows = (list) =>
+      list
+        .map((l) => {
+          const badge = l.critical
+            ? '<span class="urgency-badge critical">IMMINENT</span>'
+            : l.imminent
+              ? '<span class="urgency-badge imminent">SOON</span>'
+              : "";
+          const countdown = formatCountdown(
+            new Date(l.net).getTime() - Date.now(),
+          );
+          return `<div class="t-launch${l.imminent ? " imminent" : ""}${l.critical ? " critical" : ""}">${badge}<span class="t-mission">${l.mission}</span><span class="t-pad">${l.pad}</span><span class="t-date">${l.date}</span><span class="t-countdown">${countdown}</span></div>`;
+        })
+        .join("");
+
+    const siteHeader = (site, siteLaunches) => {
+      const flagSrc = siteLaunches[0]?.flagSrc;
+      const countryName = siteLaunches[0]?.countryName || "";
+      const flag = flagSrc
+        ? `<img class="flag" src="${flagSrc}" alt="${countryName}" title="${countryName}">`
+        : "";
+      return `<div class="t-site">${flag}${stripCountry(site)}</div>`;
+    };
+
+    tooltip.innerHTML =
+      bySite.size <= 1
+        ? `${siteHeader(point.launches[0]?.site || "", point.launches)}<div class="t-launches">${launchRows(point.launches)}</div>`
+        : Array.from(bySite.entries())
+            .sort(([a], [b]) => siteDisplayRank(a) - siteDisplayRank(b))
+            .map(
+              ([site, siteLaunches]) =>
+                `<div class="t-subsite">${siteHeader(site, siteLaunches)}<div class="t-launches">${launchRows(siteLaunches)}</div></div>`,
+            )
+            .join("");
     tooltip.hidden = false;
 
     const cw = container.clientWidth;
@@ -365,21 +498,43 @@ function renderGlobe(launches) {
   launches
     .filter((l) => l.pad?.latitude && l.pad?.longitude)
     .forEach((l) => {
-      const key = padKeyFor(l);
+      const key = siteKeyFor(l);
       if (!groups.has(key)) {
         groups.set(key, {
-          lat: parseFloat(l.pad.latitude),
-          lng: parseFloat(l.pad.longitude),
-          pad: l.pad?.name || "",
-          site: l.pad?.location?.name || "",
+          latSum: 0,
+          lngSum: 0,
+          padCount: 0,
           launches: [],
+          hasImminent: false,
+          hasCritical: false,
         });
       }
-      groups.get(key).launches.push({
+      const group = groups.get(key);
+      group.latSum += parseFloat(l.pad.latitude);
+      group.lngSum += parseFloat(l.pad.longitude);
+      group.padCount += 1;
+      const imminent = isImminent(l.net);
+      const critical = isCritical(l.net);
+      if (imminent) group.hasImminent = true;
+      if (critical) group.hasCritical = true;
+      group.launches.push({
         mission: l.mission?.name || l.name,
+        pad: l.pad?.name || "",
+        site: l.pad?.location?.name || "",
         date: formatDate(l.net),
+        net: l.net,
+        flagSrc: FLAGS[l.pad?.location?.country?.alpha_3_code],
+        countryName: normalizeCountryName(
+          l.pad?.location?.country?.name || "",
+        ),
+        imminent,
+        critical,
       });
     });
+  groups.forEach((group) => {
+    group.lat = group.latSum / group.padCount;
+    group.lng = group.lngSum / group.padCount;
+  });
   globePoints = Array.from(groups.values());
   globePointsByKey = groups;
 
@@ -390,13 +545,21 @@ function renderGlobe(launches) {
       )
       .backgroundColor("rgba(0,0,0,0)")
       .pointAltitude(POINT_ALTITUDE)
-      .pointRadius(0.3)
-      .pointColor(() => "#ff6b3d")
+      .pointRadius((d) => (d.hasCritical ? 0.55 : d.hasImminent ? 0.45 : 0.3))
+      .pointColor((d) =>
+        d.hasCritical ? CRITICAL_COLOR : d.hasImminent ? URGENT_COLOR : "#ff6b3d",
+      )
       .ringAltitude(POINT_ALTITUDE)
-      .ringColor(() => (t) => `rgba(255,107,61,${1 - t})`)
-      .ringMaxRadius(2.4)
-      .ringPropagationSpeed(2)
-      .ringRepeatPeriod(1400)
+      .ringColor((d) => (t) => {
+        if (d.hasCritical) return `rgba(255,255,255,${1 - t})`;
+        if (d.hasImminent) return `rgba(255,59,59,${1 - t})`;
+        return `rgba(255,107,61,${1 - t})`;
+      })
+      .ringMaxRadius((d) => (d.hasCritical ? 4 : d.hasImminent ? 3.2 : 2.4))
+      .ringPropagationSpeed((d) => (d.hasCritical ? 3 : 2))
+      .ringRepeatPeriod((d) =>
+        d.hasCritical ? 550 : d.hasImminent ? 900 : 1400,
+      )
       .width(container.clientWidth)
       .height(container.clientHeight);
 
@@ -423,6 +586,23 @@ function renderGlobe(launches) {
   globeInstance.ringsData(globePoints);
 }
 
+let lastFetchTime = null;
+let lastUpdatedTimer = null;
+
+function renderLastUpdated() {
+  const el = document.getElementById("last-updated");
+  if (!lastFetchTime) {
+    el.hidden = true;
+    return;
+  }
+  const mins = Math.max(0, Math.round((Date.now() - lastFetchTime) / 60000));
+  el.textContent =
+    mins < 1
+      ? "Last updated just now"
+      : `Last updated ${mins} minute${mins === 1 ? "" : "s"} ago`;
+  el.hidden = false;
+}
+
 async function loadLaunches() {
   const loading = document.getElementById("loading");
   const error = document.getElementById("error");
@@ -438,6 +618,12 @@ async function loadLaunches() {
       (l) => new Date(l.net).getTime() > now,
     );
     loading.style.display = "none";
+
+    lastFetchTime = data.lastFetch ? new Date(data.lastFetch).getTime() : null;
+    renderLastUpdated();
+    if (!lastUpdatedTimer) {
+      lastUpdatedTimer = setInterval(renderLastUpdated, 30000);
+    }
 
     if (launches.length === 0) {
       error.textContent = "No upcoming launches found.";
