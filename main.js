@@ -107,8 +107,12 @@ function tickCardCountdowns() {
 function renderNext(launch) {
   const section = document.getElementById("next-launch");
   section.style.display = "block";
-  document.getElementById("next-name").textContent =
-    `${launch.rocket?.configuration?.full_name || launch.rocket?.configuration?.name || "Unknown Rocket"} — ${launch.mission?.name || launch.name}`;
+  document.getElementById("next-rocket").textContent =
+    launch.rocket?.configuration?.full_name ||
+    launch.rocket?.configuration?.name ||
+    "Unknown Rocket";
+  document.getElementById("next-mission").textContent =
+    launch.mission?.name || launch.name;
   const siteName = stripCountry(launch.pad?.location?.name || "Unknown site");
   document.getElementById("next-sub").textContent =
     `${siteName} · ${formatDate(launch.net)}`;
@@ -309,7 +313,8 @@ function isPointVisible(lat, lng) {
   const camera = globeInstance.camera();
   const radius = globeInstance.getGlobeRadius();
   const p = polar2Cartesian(lat, lng, POINT_ALTITUDE, radius);
-  const dot = p.x * camera.position.x + p.y * camera.position.y + p.z * camera.position.z;
+  const dot =
+    p.x * camera.position.x + p.y * camera.position.y + p.z * camera.position.z;
   return dot > 0;
 }
 
@@ -320,10 +325,7 @@ function setupProximityTooltip(container) {
 
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("class", "globe-connector");
-  const line = document.createElementNS(
-    "http://www.w3.org/2000/svg",
-    "line",
-  );
+  const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
   svg.appendChild(line);
 
   container.appendChild(svg);
@@ -524,9 +526,7 @@ function renderGlobe(launches) {
         date: formatDate(l.net),
         net: l.net,
         flagSrc: FLAGS[l.pad?.location?.country?.alpha_3_code],
-        countryName: normalizeCountryName(
-          l.pad?.location?.country?.name || "",
-        ),
+        countryName: normalizeCountryName(l.pad?.location?.country?.name || ""),
         imminent,
         critical,
       });
@@ -540,14 +540,16 @@ function renderGlobe(launches) {
 
   if (!globeInstance) {
     globeInstance = Globe()(container)
-      .globeImageUrl(
-        "https://unpkg.com/three-globe/example/img/earth-dark.jpg",
-      )
+      .globeImageUrl("https://unpkg.com/three-globe/example/img/earth-dark.jpg")
       .backgroundColor("rgba(0,0,0,0)")
       .pointAltitude(POINT_ALTITUDE)
       .pointRadius((d) => (d.hasCritical ? 0.55 : d.hasImminent ? 0.45 : 0.3))
       .pointColor((d) =>
-        d.hasCritical ? CRITICAL_COLOR : d.hasImminent ? URGENT_COLOR : "#ff6b3d",
+        d.hasCritical
+          ? CRITICAL_COLOR
+          : d.hasImminent
+            ? URGENT_COLOR
+            : "#ff6b3d",
       )
       .ringAltitude(POINT_ALTITUDE)
       .ringColor((d) => (t) => {
@@ -563,7 +565,11 @@ function renderGlobe(launches) {
       .width(container.clientWidth)
       .height(container.clientHeight);
 
-    globeInstance.pointOfView({ altitude: CAMERA_ALTITUDE });
+    globeInstance.pointOfView({
+      lat: 40,
+      lng: -60,
+      altitude: CAMERA_ALTITUDE,
+    });
 
     const controls = globeInstance.controls();
     controls.autoRotate = true;
@@ -644,4 +650,41 @@ async function loadLaunches() {
   }
 }
 
+function setupSubscribeForm() {
+  const form = document.getElementById("subscribe-form");
+  if (!form) return;
+  const emailInput = document.getElementById("subscribe-email");
+  const message = document.getElementById("subscribe-message");
+  const submitBtn = form.querySelector("button");
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = emailInput.value.trim();
+    submitBtn.disabled = true;
+    message.hidden = true;
+    try {
+      const res = await fetch("/api/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Something went wrong.");
+      message.textContent = data.alreadySubscribed
+        ? "You're already on the list."
+        : "Subscribed! You're on the list.";
+      message.className = "subscribe-message success";
+      message.hidden = false;
+      emailInput.value = "";
+    } catch (err) {
+      message.textContent = err.message || "Something went wrong.";
+      message.className = "subscribe-message error";
+      message.hidden = false;
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+}
+
+setupSubscribeForm();
 loadLaunches();

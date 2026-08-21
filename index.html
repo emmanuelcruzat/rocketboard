@@ -9,16 +9,23 @@
   </head>
   <body>
     <header>
-      <span class="brand"
-        ><img src="assets/rocketboard.png" alt="" class="brand-logo" />RocketBoard</span
+      <a class="brand" href="#"
+        ><img
+          src="assets/rocketboard.png"
+          alt=""
+          class="brand-logo"
+        />RocketBoard</a
       >
-      <a
-        class="contact"
-        href="https://emmanuelcruzat.github.io/portfolio-3.x/"
-        target="_blank"
-        rel="noopener"
-        >Contact</a
-      >
+      <nav class="nav-links">
+        <a class="nav-link" href="#newsletter">Mailing</a>
+        <a
+          class="nav-link"
+          href="https://emmanuelcruzat.github.io/portfolio-3.x/"
+          target="_blank"
+          rel="noopener"
+          >Contact</a
+        >
+      </nav>
     </header>
 
     <section class="hero">
@@ -28,7 +35,8 @@
         <section id="next-launch" style="display: none">
           <div class="label" id="next-label">Next Launch</div>
           <span class="urgency-badge" id="next-badge" hidden></span>
-          <div class="name" id="next-name">—</div>
+          <div class="name" id="next-rocket">—</div>
+          <div class="mission" id="next-mission"></div>
           <div class="next-country" id="next-country"></div>
           <div class="sub" id="next-sub">—</div>
           <div id="countdown">
@@ -62,6 +70,27 @@
         </div>
         <div id="launch-list"></div>
       </aside>
+    </section>
+
+    <section class="newsletter" id="newsletter">
+      <div class="newsletter-inner">
+        <h2 class="section-title">Stay in the Loop</h2>
+        <p class="newsletter-sub">
+          Receive an email each week summarizing launches for the next seven
+          days.
+        </p>
+        <form id="subscribe-form" class="subscribe-form" novalidate>
+          <input
+            type="email"
+            id="subscribe-email"
+            placeholder="you@example.com"
+            autocomplete="email"
+            required
+          />
+          <button type="submit">Join</button>
+        </form>
+        <div id="subscribe-message" class="subscribe-message" hidden></div>
+      </div>
     </section>
 
     <footer>

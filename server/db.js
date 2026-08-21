@@ -13,6 +13,11 @@ db.exec(`
     key TEXT PRIMARY KEY,
     value TEXT
   );
+  CREATE TABLE IF NOT EXISTS subscribers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT UNIQUE NOT NULL,
+    created_at TEXT NOT NULL
+  );
 `);
 
 const upsertStmt = db.prepare(`
@@ -48,4 +53,24 @@ function setMeta(key, value) {
   ).run(key, value);
 }
 
-module.exports = { upsertLaunches, getUpcomingLaunches, getMeta, setMeta };
+function addSubscriber(email) {
+  try {
+    db.prepare(
+      `INSERT INTO subscribers (email, created_at) VALUES (?, ?)`,
+    ).run(email, new Date().toISOString());
+    return { ok: true };
+  } catch (err) {
+    if (err.code === "SQLITE_CONSTRAINT_UNIQUE") {
+      return { ok: true, alreadySubscribed: true };
+    }
+    throw err;
+  }
+}
+
+module.exports = {
+  upsertLaunches,
+  getUpcomingLaunches,
+  getMeta,
+  setMeta,
+  addSubscriber,
+};

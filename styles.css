@@ -16,6 +16,7 @@
   box-sizing: border-box;
 }
 html {
+  scroll-behavior: smooth;
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
 }
@@ -63,18 +64,29 @@ header .brand {
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--text);
+  text-decoration: none;
+}
+header .brand:hover,
+header .brand:visited {
+  color: var(--text);
 }
 header .brand-logo {
   width: 26px;
   height: 26px;
   object-fit: contain;
 }
-header .contact {
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+header .nav-link {
   color: var(--text-dim);
   font-size: 0.9rem;
   text-decoration: none;
+  transition: color 0.15s ease;
 }
-header .contact:hover {
+header .nav-link:hover {
   color: var(--text);
 }
 .hero {
@@ -124,6 +136,11 @@ header .contact:hover {
 #next-launch .name {
   font-size: 1.4rem;
   font-weight: 600;
+}
+#next-launch .mission {
+  color: var(--text-dim);
+  font-size: 0.95rem;
+  margin-top: 2px;
   margin-bottom: 4px;
 }
 #next-launch .sub {
@@ -480,6 +497,92 @@ h2.section-title {
   display: none;
 }
 
+.newsletter {
+  scroll-margin-top: 60px;
+  border-top: 1px solid var(--border);
+  padding: 48px 16px;
+}
+.newsletter-inner {
+  max-width: 480px;
+  margin: 0 auto;
+  text-align: center;
+}
+.newsletter-inner .section-title {
+  margin: 0 0 8px;
+}
+.newsletter-sub {
+  color: var(--text-dim);
+  font-size: 0.9rem;
+  margin: 0 0 20px;
+}
+.subscribe-form {
+  display: flex;
+  gap: 10px;
+}
+.subscribe-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 0.9rem;
+}
+.subscribe-form input::placeholder {
+  color: var(--text-dim);
+}
+.subscribe-form input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.subscribe-form button {
+  padding: 11px 20px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.subscribe-form button:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+.subscribe-form button:disabled {
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+  box-shadow: none;
+}
+.subscribe-message {
+  margin-top: 12px;
+  font-size: 0.85rem;
+}
+.subscribe-message.success {
+  color: var(--go);
+}
+.subscribe-message.error {
+  color: #ff8877;
+}
+
+@media (max-width: 480px) {
+  .subscribe-form {
+    flex-direction: column;
+  }
+}
+
 footer {
   background: var(--footer-bg);
   color: var(--text-dim);
@@ -489,6 +592,7 @@ footer {
 footer a {
   color: var(--text-dim);
   text-decoration: none;
+  transition: color 0.15s ease;
 }
 footer a:hover {
   color: var(--text);
