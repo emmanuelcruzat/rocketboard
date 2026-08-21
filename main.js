@@ -99,6 +99,10 @@ function renderNext(launch) {
   startCountdown(launch.net);
 }
 
+function padKeyFor(launch) {
+  return launch.pad?.id ?? `${launch.pad?.latitude},${launch.pad?.longitude}`;
+}
+
 function renderCard(launch) {
   const img =
     launch.image?.thumbnail_url ||
@@ -134,15 +138,43 @@ function renderCard(launch) {
       <span class="status ${sClass}">${statusAbbrev}</span>
     </div>
   `;
+
+  if (launch.pad?.latitude && launch.pad?.longitude) {
+    const padKey = padKeyFor(launch);
+    card.addEventListener("mouseenter", () => focusGlobeOnPad(padKey));
+    card.addEventListener("mouseleave", () => unfocusGlobe());
+  }
+
   return card;
 }
 
 let globeInstance = null;
 let globePoints = [];
+let globePointsByKey = new Map();
 let resumeRotateTimeout = null;
+let forcedTooltipPoint = null;
 const POINT_ALTITUDE = 0.001;
 const HOVER_RADIUS_PX = 45;
 const RESUME_ROTATE_DELAY_MS = 3000;
+const CAMERA_ALTITUDE = 1.8;
+
+// Triggered by hovering a launch card in the side panel: swing the camera
+// to that pad and let the tick loop show its tooltip once it's in view.
+function focusGlobeOnPad(padKey) {
+  const point = globePointsByKey.get(padKey);
+  if (!point || !globeInstance) return;
+  forcedTooltipPoint = point;
+  pauseAutoRotate();
+  globeInstance.pointOfView(
+    { lat: point.lat, lng: point.lng, altitude: CAMERA_ALTITUDE },
+    800,
+  );
+}
+
+function unfocusGlobe() {
+  forcedTooltipPoint = null;
+  scheduleResumeAutoRotate();
+}
 
 // Shared by drag interaction and tooltip hovering: both should suspend
 // auto-rotate immediately and only resume it after a quiet period.
@@ -217,9 +249,70 @@ function setupProximityTooltip(container) {
     line.setAttribute("y2", "0");
   }
 
+  function showTooltipFor(point, screen) {
+    if (!tooltipVisible) {
+      tooltipVisible = true;
+      pauseAutoRotate();
+    }
+
+    tooltip.querySelector(".t-site").textContent = point.site
+      ? `${point.pad}, ${point.site}`
+      : point.pad;
+    tooltip.querySelector(".t-launches").innerHTML = point.launches
+      .map(
+        (l) =>
+          `<div class="t-launch"><span class="t-mission">${l.mission}</span><span class="t-date">${l.date}</span></div>`,
+      )
+      .join("");
+    tooltip.hidden = false;
+
+    const cw = container.clientWidth;
+    const ch = container.clientHeight;
+    const tw = tooltip.offsetWidth;
+    const th = tooltip.offsetHeight;
+
+    let left = screen.x + 16;
+    let top = screen.y - th - 12;
+    if (left + tw > cw) left = screen.x - tw - 16;
+    if (top < 0) top = screen.y + 16;
+    left = Math.max(4, Math.min(left, cw - tw - 4));
+    top = Math.max(4, Math.min(top, ch - th - 4));
+
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${top}px`;
+
+    const anchorX = left < screen.x ? left + tw : left;
+    const anchorY = top + th / 2;
+    line.setAttribute("x1", screen.x);
+    line.setAttribute("y1", screen.y);
+    line.setAttribute("x2", anchorX);
+    line.setAttribute("y2", anchorY);
+  }
+
   function tick() {
     rafId = requestAnimationFrame(tick);
-    if (mouseX === null || !globeInstance || globePoints.length === 0) return;
+    if (!globeInstance) return;
+
+    if (forcedTooltipPoint) {
+      const point = forcedTooltipPoint;
+      if (!isPointVisible(point.lat, point.lng)) {
+        hideTooltip();
+        return;
+      }
+      const screen = globeInstance.getScreenCoords(
+        point.lat,
+        point.lng,
+        POINT_ALTITUDE,
+      );
+      if (!screen) {
+        hideTooltip();
+        return;
+      }
+      showTooltipFor(point, screen);
+      return;
+    }
+
+    if (mouseX === null || globePoints.length === 0) return;
 
     let nearest = null;
     let nearestDist = Infinity;
@@ -248,43 +341,7 @@ function setupProximityTooltip(container) {
       return;
     }
 
-    if (!tooltipVisible) {
-      tooltipVisible = true;
-      pauseAutoRotate();
-    }
-
-    tooltip.querySelector(".t-site").textContent = nearest.site
-      ? `${nearest.pad}, ${nearest.site}`
-      : nearest.pad;
-    tooltip.querySelector(".t-launches").innerHTML = nearest.launches
-      .map(
-        (l) =>
-          `<div class="t-launch"><span class="t-mission">${l.mission}</span><span class="t-date">${l.date}</span></div>`,
-      )
-      .join("");
-    tooltip.hidden = false;
-
-    const cw = container.clientWidth;
-    const ch = container.clientHeight;
-    const tw = tooltip.offsetWidth;
-    const th = tooltip.offsetHeight;
-
-    let left = nearestScreen.x + 16;
-    let top = nearestScreen.y - th - 12;
-    if (left + tw > cw) left = nearestScreen.x - tw - 16;
-    if (top < 0) top = nearestScreen.y + 16;
-    left = Math.max(4, Math.min(left, cw - tw - 4));
-    top = Math.max(4, Math.min(top, ch - th - 4));
-
-    tooltip.style.left = `${left}px`;
-    tooltip.style.top = `${top}px`;
-
-    const anchorX = left < nearestScreen.x ? left + tw : left;
-    const anchorY = top + th / 2;
-    line.setAttribute("x1", nearestScreen.x);
-    line.setAttribute("y1", nearestScreen.y);
-    line.setAttribute("x2", anchorX);
-    line.setAttribute("y2", anchorY);
+    showTooltipFor(nearest, nearestScreen);
   }
 
   container.addEventListener("mousemove", (e) => {
@@ -308,7 +365,7 @@ function renderGlobe(launches) {
   launches
     .filter((l) => l.pad?.latitude && l.pad?.longitude)
     .forEach((l) => {
-      const key = l.pad?.id ?? `${l.pad.latitude},${l.pad.longitude}`;
+      const key = padKeyFor(l);
       if (!groups.has(key)) {
         groups.set(key, {
           lat: parseFloat(l.pad.latitude),
@@ -324,6 +381,7 @@ function renderGlobe(launches) {
       });
     });
   globePoints = Array.from(groups.values());
+  globePointsByKey = groups;
 
   if (!globeInstance) {
     globeInstance = Globe()(container)
@@ -342,10 +400,13 @@ function renderGlobe(launches) {
       .width(container.clientWidth)
       .height(container.clientHeight);
 
+    globeInstance.pointOfView({ altitude: CAMERA_ALTITUDE });
+
     const controls = globeInstance.controls();
     controls.autoRotate = true;
     controls.autoRotateSpeed = 0.6;
     controls.enableDamping = false;
+    controls.enableZoom = false;
 
     controls.addEventListener("start", pauseAutoRotate);
     controls.addEventListener("end", scheduleResumeAutoRotate);

@@ -1,6 +1,7 @@
 :root {
-  --bg: #0b0e14;
+  --bg: #131722;
   --panel: #131722;
+  --footer-bg: #0b0e14;
   --border: #232938;
   --text: #e8ecf4;
   --text-dim: #8a92a6;
@@ -11,6 +12,23 @@
 }
 * {
   box-sizing: border-box;
+}
+html {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+html::-webkit-scrollbar {
+  width: 8px;
+}
+html::-webkit-scrollbar-track {
+  background: transparent;
+}
+html::-webkit-scrollbar-thumb {
+  background-color: var(--border);
+  border-radius: 4px;
+}
+html::-webkit-scrollbar-thumb:hover {
+  background-color: var(--text-dim);
 }
 body {
   margin: 0;
@@ -49,17 +67,41 @@ header .contact {
 header .contact:hover {
   color: var(--text);
 }
-main {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 24px 16px 60px;
+.hero {
+  display: flex;
+  height: calc(100vh - 60px);
+  min-height: 480px;
 }
-#next-launch {
+.hero-panel {
+  flex: 0 0 400px;
+  width: 400px;
+  min-height: 0;
+  overflow-y: auto;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 20px;
-  margin-bottom: 28px;
+  border-radius: 10px;
+  margin: 20px 20px 20px 0;
+  padding: 20px 20px 24px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.hero-panel::-webkit-scrollbar {
+  width: 8px;
+}
+.hero-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+.hero-panel::-webkit-scrollbar-thumb {
+  background-color: var(--border);
+  border-radius: 4px;
+}
+.hero-panel::-webkit-scrollbar-thumb:hover {
+  background-color: var(--text-dim);
+}
+#next-launch {
+  padding-bottom: 20px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--border);
   text-align: center;
 }
 #next-launch .label {
@@ -107,11 +149,10 @@ h2.section-title {
 }
 #globe-container {
   position: relative;
-  height: 420px;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
   background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  margin-bottom: 28px;
   overflow: hidden;
 }
 
@@ -126,7 +167,6 @@ h2.section-title {
 .globe-connector line {
   stroke: var(--accent);
   stroke-width: 1;
-  stroke-dasharray: 3 3;
 }
 
 .globe-hover-tooltip {
@@ -181,6 +221,15 @@ h2.section-title {
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 22px 14px;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    border-color 0.15s ease;
+}
+.card:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
 }
 .card img {
   width: 64px;
@@ -249,6 +298,20 @@ h2.section-title {
   color: #ff5a5a;
 }
 
+.hero-panel .card {
+  grid-template-columns: 48px 1fr;
+  padding: 14px 12px;
+}
+.hero-panel .card img {
+  width: 48px;
+  height: 48px;
+}
+.hero-panel .card .meta {
+  grid-column: 1 / -1;
+  text-align: left;
+  margin-top: 4px;
+}
+
 #loading,
 #error {
   text-align: center;
@@ -261,6 +324,7 @@ h2.section-title {
 }
 
 footer {
+  background: var(--footer-bg);
   color: var(--text-dim);
   font-size: 0.78rem;
   border-top: 1px solid var(--border);
@@ -342,5 +406,24 @@ footer .footer-bottom p {
   }
   #countdown .num {
     font-size: 1.5rem;
+  }
+}
+
+@media (max-width: 720px) {
+  .hero {
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+  }
+  #globe-container {
+    height: 360px;
+    flex: none;
+  }
+  .hero-panel {
+    flex: none;
+    width: auto;
+    max-height: none;
+    overflow-y: visible;
+    margin: 0 16px 16px;
   }
 }
